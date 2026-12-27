@@ -32,12 +32,22 @@ details:nth-child(2){border-color:#e65100}details:nth-child(3){border-color:#008
 nav{position:sticky;top:0;z-index:2;background:var(--bg);padding:8px 0}button{box-shadow:0 3px 8px #0003;transition:transform .1s}button:active{transform:scale(.94)}
 .mesa,details{box-shadow:0 4px 12px #0002}#mapa small{display:block;color:inherit}
 #toast{position:fixed;left:16px;right:16px;bottom:90px;background:#2e7d32;color:#fff;padding:14px;border-radius:12px;text-align:center;font-weight:600;z-index:5}
-#cupom{display:none}@media print{@page{margin:4mm}body{background:#fff}body>*{display:none!important}body>#cupom{display:block!important;color:#000;width:72mm;font:13px monospace}#cupom p{display:flex;justify-content:space-between;gap:8px;margin:3px 0}}
+#cupom{display:none}@media screen{
+header{background:linear-gradient(135deg,#1b1b1f,#3a1c12);color:#ffca28;font-size:34px;letter-spacing:1px;box-shadow:0 8px 20px #0004}
+nav{gap:6px}nav a{box-shadow:0 2px 8px #0002;font-size:15px;padding:12px 2px;border-radius:14px}nav a.on{background:linear-gradient(135deg,#ffca28,#ff8f00);color:#241400}
+button{background:linear-gradient(135deg,#e53935,#b71c1c)}button.alt{background:var(--card)}
+input,select{border-radius:12px;min-height:46px;margin-bottom:6px;width:100%}
+.row{border-bottom:1px dashed var(--line);padding:10px 0}.row button{border-radius:50%;width:42px;padding:0}.row span small{display:block;font-weight:600;color:#2e9e5b}
+#mapa button{min-height:66px;border-radius:16px}
+details,.mesa{border-radius:18px}summary{font-size:24px}.mesa{padding:16px}
+#bar{border-radius:22px 22px 0 0;box-shadow:0 -6px 20px #0003}#bar button{min-height:54px;font-size:19px;background:linear-gradient(135deg,#43a047,#1b5e20)}
+}
+@media print{@page{margin:4mm}body{background:#fff}body>*{display:none!important}body>#cupom{display:block!important;color:#000;width:72mm;font:13px monospace}#cupom p{display:flex;justify-content:space-between;gap:8px;margin:3px 0}}
 </style></head><body><main>
 <header>🍕 Comanda Digital 🍻</header>
 <div id="login" hidden><h1>Entrar</h1><p><input id="email" type="email" placeholder="E-mail"></p><p><input id="senha" type="password" placeholder="Senha"></p><button id="entrar">Entrar</button><p id="erro"></p></div>
 <p id="aviso">Conectando…</p><div id="app"><button id="sair" class="alt" hidden>Sair</button>
-<nav><a href="#garcom">Garçom</a><a href="#caixa">Caixa</a><a href="#cozinha">Cozinha</a><a href="#resumo">Resumo</a></nav>
+<nav><a href="#garcom">🧑‍🍳<br>Garçom</a><a href="#caixa">💰<br>Caixa</a><a href="#cozinha">🔥<br>Cozinha</a><a href="#resumo">📊<br>Resumo</a></nav>
 <div id="mapa"></div>
 <section id="g">
 <h1>Novo pedido</h1>
@@ -85,11 +95,11 @@ const id="p"+Date.now()+Math.random().toString(36).slice(2,6),o={mesa,itens:item
 try{if(db)await db.collection("pedidos").doc(id).set(o);else{orders[id]=o;caixa()}
 cart={};$("mesa").value="";menu();caixa();$("aviso").textContent="";$("busca").value="";toast("✅ Pedido enviado: "+mesa)}catch(e){$("aviso").textContent="Não foi enviado. Confira a internet e o acesso, e tente de novo."}
 busy=false;total();scrollTo(0,0)};
-let confirma="",prontos=0,tt;const pessoas={};
+let confirma="",prontos=0,tt;const pessoas={},taxa={};
 function toast(t){const e=$("toast");e.textContent=t;e.hidden=false;clearTimeout(tt);tt=setTimeout(()=>e.hidden=true,3500)}
-function imprimir(titulo,itens,preco){const c=$("cupom");c.textContent="";c.append(el("h2",titulo),el("p",new Date().toLocaleString("pt-BR")));
+function imprimir(titulo,itens,preco,tx){const c=$("cupom");c.textContent="";c.append(el("h2",titulo),el("p",new Date().toLocaleString("pt-BR")));
 for(const i of itens){const p=el("p");p.append(el("span",i.q+"x "+i.n));if(preco)p.append(el("span",R(i.p*i.q)));c.append(p)}
-if(preco){c.append(el("h2","Total "+R(sum(itens))),el("p","Não é documento fiscal."))}print()}
+if(preco){if(tx)c.append(el("p","Taxa de serviço: "+R(sum(itens)*.1)));c.append(el("h2","Total "+R(sum(itens)*(tx?1.1:1))),el("p","Não é documento fiscal."))}print()}
 $("busca").oninput=()=>{const limpa=t=>t.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase(),q=limpa($("busca").value.trim());
 for(const d of $("menu").children){let achou=false;for(const r of d.querySelectorAll(".row")){r.hidden=!limpa(r.dataset.n).includes(q);achou=achou||!r.hidden}d.hidden=!achou;d.open=!!q&&achou}};
 const abertos=()=>Object.entries(orders).filter(([,o])=>!o.pago).sort((a,b)=>a[1].t-b[1].t),
@@ -110,16 +120,18 @@ if(g[atual]){ja.append(el("h2","Já na comanda"));for(const[id,o]of g[atual]){it
 for(const[k,l]of Object.entries(g)){const d=el("div",null,"mesa");d.dataset.k=k;d.append(el("h2",l[0][1].mesa));let tot=0;
 for(const[id,o]of l){d.append(el("small","Pedido das "+hora(o.t)+(o.coz===3?", entregue":o.coz===2?", pronto":o.coz===1?", na cozinha":cozinha(o).length?", novo":", só bebidas")));itensEm(d,o,true,id);tot+=sum(o.itens);
 if(!o.coz&&cozinha(o).length){const e=el("button","Enviar para cozinha");e.onclick=()=>marca(id,{coz:1});d.append(e)}}
-d.append(el("h2","Total "+R(tot)));const botao=(t,f,c)=>{const b=el("button",t,c);b.style.margin="0 6px 6px 0";b.onclick=f;d.append(b)};
+const tx=el("button",taxa[k]?"✅ Taxa de 10% incluída":"Incluir taxa de 10%","alt");tx.onclick=()=>{taxa[k]=!taxa[k];caixa()};if(taxa[k])tot*=1.1;d.append(el("h2","Total "+R(tot)),tx);
+const tr=el("select");tr.setAttribute("aria-label","Mudar de mesa");tr.append(el("option","🔀 Mudar ou juntar mesa"));for(const x of fixas)if(x.toLowerCase()!==k)tr.append(el("option",x));
+tr.onchange=async()=>{const nova=tr.value;for(const[id]of l)await marca(id,{mesa:nova});toast("Comanda movida para "+nova)};d.append(tr);const botao=(t,f,c)=>{const b=el("button",t,c);b.style.margin="0 6px 6px 0";b.onclick=f;d.append(b)};
 const q=el("select");q.setAttribute("aria-label","Dividir a conta");for(let n=1;n<=10;n++){const o=el("option",n===1?"Sem dividir":n+" pessoas: "+R(tot/n)+" cada");o.value=n;q.append(o)}q.value=pessoas[k]||1;q.onchange=()=>pessoas[k]=q.value;d.append(q);
-botao("🖨️ Imprimir conta",()=>imprimir(l[0][1].mesa,l.flatMap(([,o])=>o.itens),true),"alt");
+botao("🖨️ Imprimir conta",()=>imprimir(l[0][1].mesa,l.flatMap(([,o])=>o.itens),true,taxa[k]),"alt");
 if(confirma!==k)botao("Fechar conta",()=>{confirma=k;caixa()});
-else{d.append(el("p","Como o cliente pagou?"));for(const forma of["Pix","Dinheiro","Débito","Crédito"])botao(forma,async()=>{confirma="";for(const[id]of l)await marca(id,{pago:true,forma,fechado:Date.now()})});botao("Voltar",()=>{confirma="";caixa()},"alt")}
+else{d.append(el("p","Como o cliente pagou?"));for(const forma of["Pix","Dinheiro","Débito","Crédito"])botao(forma,async()=>{confirma="";for(const[id]of l)await marca(id,{pago:true,forma,taxa:!!taxa[k],fechado:Date.now()})});botao("Voltar",()=>{confirma="";caixa()},"alt")}
 box.append(d)}
 for(const[id,o]of Object.entries(orders).sort((a,b)=>a[1].t-b[1].t))if(o.coz===1&&cozinha(o).length){const d=el("div",null,"mesa");d.append(el("h2",o.mesa+", há "+Math.max(0,Math.round((Date.now()-o.t)/6e4))+" min"));const im=el("button","🖨️ Imprimir","alt");im.onclick=()=>imprimir("Cozinha: "+o.mesa,cozinha(o));d.append(im);itensEm(d,{itens:cozinha(o)});const b=el("button","Marcar como pronto");b.onclick=()=>marca(id,{coz:2});d.append(b);fila.append(d)}
 if(!box.children.length)box.append(el("p","Nenhuma conta aberta."));if(!fila.children.length)fila.append(el("p","Nenhum pedido na fila."));resumo()}
 function resumo(){const box=$("dia"),dia=t=>new Date(t-6*36e5).toDateString(),formas={},itens={},contas=new Set();let tot=0;box.textContent="";
-for(const o of Object.values(orders))if(o.forma&&dia(o.fechado)===dia(Date.now())){const v=sum(o.itens);tot+=v;formas[o.forma]=(formas[o.forma]||0)+v;contas.add(o.mesa.toLowerCase()+o.fechado.toString().slice(0,-4));for(const i of o.itens)itens[i.n]=(itens[i.n]||0)+i.q}
+for(const o of Object.values(orders))if(o.forma&&dia(o.fechado)===dia(Date.now())){const v=sum(o.itens)*(o.taxa?1.1:1);tot+=v;formas[o.forma]=(formas[o.forma]||0)+v;contas.add(o.mesa.toLowerCase()+o.fechado.toString().slice(0,-4));for(const i of o.itens)itens[i.n]=(itens[i.n]||0)+i.q}
 const bloco=(t,l)=>{const d=el("div",null,"mesa");d.append(el("h2",t));for(const[a,b]of l){const r=el("div",null,"row");r.append(el("span",a),el("span",b));d.append(r)}box.append(d)};
 bloco("Recebido "+R(tot),Object.entries(formas).map(([f,v])=>[f,R(v)]));
 bloco("Mais vendidos",Object.entries(itens).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([n,q])=>[n,q+" un."]))}
