@@ -49,7 +49,7 @@ nav{flex-wrap:wrap}nav a{flex:1 0 30%}
 <div id="login" hidden><h1>Entrar</h1><p><input id="email" type="email" placeholder="E-mail"></p><p><input id="senha" type="password" placeholder="Senha"></p><button id="entrar">Entrar</button><h2>Primeiro acesso?</h2><p><input id="codigo" placeholder="Código de convite" autocapitalize="characters"></p><button id="criar" class="alt">Criar conta com o código</button><p id="erro" role="alert"></p></div>
 <p id="aviso">Conectando…</p><div id="app"><button id="sair" class="alt" hidden>Sair</button>
 <nav><a href="#garcom">🧑‍🍳<br>Garçom</a><a href="#caixa">💰<br>Caixa</a><a href="#cozinha">🔥<br>Cozinha</a><a href="#resumo">📊<br>Resumo</a><a href="#equipe">👥<br>Equipe</a><a href="#cardapio">📋<br>Cardápio</a><a href="#admin">🛠️<br>Admin</a></nav>
-<p id="pend" role="status" style="background:#ffb300;color:#241400;padding:10px;border-radius:12px;font-weight:600" hidden></p><div id="mapa"></div>
+<p id="pend" role="status" style="background:#ffb300;color:#241400;padding:10px;border-radius:12px;font-weight:600" hidden></p><p id="venc" role="alert" style="background:#c62828;color:#fff;padding:12px;border-radius:12px;font-weight:600" hidden></p><div id="mapa"></div>
 <section id="g">
 <h1>Novo pedido</h1>
 <input id="mesa" placeholder="Mesa ou nome do cliente" maxlength="30">
@@ -194,14 +194,19 @@ if(!x.categoria||!x.nome||!(x.preco>0)||!x.preco_m!==!x.preco_g){toast("Preencha
 const{error}=await(editando?sb.from("produtos").update(x).eq("id",editando):sb.from("produtos").insert(x));
 if(error){toast("Não salvou. Já existe item com esse nome?");return}limpar();toast("✅ Item salvo");cardapio()};
 cardapio();
-if(m.papel==="dono"){equipe();addEventListener("hashchange",equipe)}const{data:bar,error:be}=await sb.from("bares").select("nome").maybeSingle();
+if(m.papel==="dono"){equipe();addEventListener("hashchange",equipe)}const{data:bar,error:be}=await sb.from("bares").select("nome,vence,plano").maybeSingle();
 const{data:adm}=await sb.rpc("sou_admin");
-if(!bar&&!be){await sb.auth.signOut();$("aviso").textContent="Acesso suspenso. Fale com o fornecedor do sistema.";$("app").hidden=$("bar").hidden=true;return}
+if(!bar&&!be){await sb.auth.signOut();$("aviso").textContent="Período encerrado ou acesso suspenso. Fale com o fornecedor do sistema.";$("app").hidden=$("bar").hidden=true;return}
 const nomear=n=>{nomeBar=n;document.title=n;document.querySelector("header").textContent=n;$("bnome").value=n};if(bar)nomear(bar.nome);
+const restam=v=>Math.round((Date.parse(v)-Date.parse(new Date().toLocaleDateString("en-CA",{timeZone:"America/Fortaleza"})))/864e5),br=v=>v.split("-").reverse().join("/");
+if(bar&&["dono","caixa"].includes(m.papel)){const d=restam(bar.vence);if(d<=5){$("venc").hidden=false;$("venc").textContent="⚠️ "+(bar.plano==="teste"?"Seu teste grátis":"Seu plano")+(d<=0?" termina hoje":d===1?" termina amanhã":" termina em "+d+" dias")+" ("+br(bar.vence)+"). Fale com o fornecedor para renovar."}}
 $("bsalvar").onclick=async()=>{const n=$("bnome").value.trim();if(!n)return;const{error}=await sb.rpc("renomear_bar",{p_nome:n});if(error)toast("Não foi possível salvar");else{nomear(n);toast("✅ Nome salvo")}};
 async function bares(){const{data,error}=await sb.rpc("listar_bares"),box=$("bares");box.textContent="";if(error)return;
 for(const x of data){const r=el("div",null,"row"),bt=el("button",x.ativo?"Suspender":"Reativar","alt");r.append(el("span",x.nome+(x.ativo?"":" (suspenso)")));bt.style.width="auto";bt.style.borderRadius="12px";
-bt.onclick=async()=>{if(x.ativo&&bt.textContent!=="Confirmar?"){bt.textContent="Confirmar?";return}await sb.rpc("ativar_bar",{p_id:x.id,p_ativo:!x.ativo});bares()};r.append(bt);box.append(r)}}
+bt.onclick=async()=>{if(x.ativo&&bt.textContent!=="Confirmar?"){bt.textContent="Confirmar?";return}await sb.rpc("ativar_bar",{p_id:x.id,p_ativo:!x.ativo});bares()};r.append(bt);box.append(r);
+const r2=el("div",null,"row"),sel=el("select"),ren=el("button","Renovar");for(const[v,t]of[["mensal","Mensal"],["semestral","Semestral"],["anual","Anual"]]){const o=el("option",t);o.value=v;sel.append(o)}
+ren.style.width="auto";ren.style.borderRadius="12px";ren.onclick=async()=>{if(ren.textContent!=="Confirmar?"){ren.textContent="Confirmar?";return}const{error}=await sb.rpc("renovar",{p_id:x.id,p_plano:sel.value});if(error)toast("Não foi possível renovar");else{toast("✅ Renovado");bares()}};
+sel.onchange=()=>ren.textContent="Renovar";const d=restam(x.vence);r2.append(el("span",x.plano+", "+(d<0?"venceu em ":"vence em ")+br(x.vence)),sel,ren);r2.style.flexWrap="wrap";if(x.plano!=="interno")box.append(r2)}}
 if(adm){if(!telas.includes("#admin"))telas.push("#admin");bares()}
 $("cbar").onclick=async()=>{const n=$("cnome").value.trim();if(!n)return;const{data,error}=await sb.rpc("criar_bar",{p_nome:n});if(error){toast("Não foi possível cadastrar");return}
 $("ccod").textContent="";$("ccod").append(el("h2","Código do dono de "+n+": "+data),el("p","Vale por 7 dias e só funciona uma vez."));$("cnome").value="";bares()};
