@@ -45,9 +45,9 @@ details,.mesa{border-radius:18px}summary{font-size:24px}.mesa{padding:16px}
 @media print{@page{margin:4mm}body{background:#fff}body>*{display:none!important}body>#cupom{display:block!important;color:#000;width:72mm;font:13px monospace}#cupom p{display:flex;justify-content:space-between;gap:8px;margin:3px 0}}
 </style></head><body><main>
 <header>🍕 Comanda Digital 🍻</header>
-<div id="login" hidden><h1>Entrar</h1><p><input id="email" type="email" placeholder="E-mail"></p><p><input id="senha" type="password" placeholder="Senha"></p><button id="entrar">Entrar</button><p id="erro"></p></div>
+<div id="login" hidden><h1>Entrar</h1><p><input id="email" type="email" placeholder="E-mail"></p><p><input id="senha" type="password" placeholder="Senha"></p><button id="entrar">Entrar</button><h2>Primeiro acesso?</h2><p><input id="codigo" placeholder="Código de convite" autocapitalize="characters"></p><button id="criar" class="alt">Criar conta com o código</button><p id="erro" role="alert"></p></div>
 <p id="aviso">Conectando…</p><div id="app"><button id="sair" class="alt" hidden>Sair</button>
-<nav><a href="#garcom">🧑‍🍳<br>Garçom</a><a href="#caixa">💰<br>Caixa</a><a href="#cozinha">🔥<br>Cozinha</a><a href="#resumo">📊<br>Resumo</a></nav>
+<nav><a href="#garcom">🧑‍🍳<br>Garçom</a><a href="#caixa">💰<br>Caixa</a><a href="#cozinha">🔥<br>Cozinha</a><a href="#resumo">📊<br>Resumo</a><a href="#equipe">👥<br>Equipe</a></nav>
 <div id="mapa"></div>
 <section id="g">
 <h1>Novo pedido</h1>
@@ -68,6 +68,9 @@ details,.mesa{border-radius:18px}summary{font-size:24px}.mesa{padding:16px}
 <section id="c" hidden><h1>Contas abertas</h1><div id="contas"></div></section>
 <section id="k" hidden><h1>Cozinha</h1><div id="fila"></div></section>
 <section id="r" hidden><h1>Fechamento do dia</h1><div id="dia"></div></section>
+<section id="e" hidden><h1>Equipe</h1><input id="nnome" placeholder="Nome do funcionário" maxlength="40">
+<select id="npapel"><option value="garcom">Garçom</option><option value="caixa">Caixa</option><option value="cozinha">Cozinha</option></select>
+<button id="convidar">Gerar código de convite</button><div id="conv"></div><div id="lista"></div></section>
 </div></main>
 <div id="bar"><button id="send" disabled>Enviar ao caixa</button></div>
 <div id="cupom"></div><div id="toast" role="status" hidden></div>
@@ -136,21 +139,34 @@ const bloco=(t,l)=>{const d=el("div",null,"mesa");d.append(el("h2",t));for(const
 bloco("Recebido "+R(tot),Object.entries(formas).map(([f,v])=>[f,R(v)]));
 bloco("Mais vendidos",Object.entries(itens).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([n,q])=>[n,q+" un."]))}
 $("mesa").oninput=caixa;
-function view(){const h=location.hash,c=h==="#caixa",k=h==="#cozinha",r=h==="#resumo";$("g").hidden=$("bar").hidden=c||k||r;$("c").hidden=!c;$("k").hidden=!k;$("r").hidden=!r;$("mapa").hidden=k||r;document.querySelectorAll("nav a").forEach(a=>a.className=a.hash===(c||k||r?h:"#garcom")?"on":"")}
+function view(){const h=location.hash,c=h==="#caixa",k=h==="#cozinha",r=h==="#resumo",e=h==="#equipe";$("e").hidden=!e;$("g").hidden=$("bar").hidden=c||k||r||e;$("c").hidden=!c;$("k").hidden=!k;$("r").hidden=!r;$("mapa").hidden=k||r||e;document.querySelectorAll("nav a").forEach(a=>a.className=a.hash===(c||k||r||e?h:"#garcom")?"on":"")}
 addEventListener("hashchange",view);menu();view();caixa();
 const SUPABASE_URL=window.SUPABASE_URL||"COLE",SUPABASE_KEY=window.SUPABASE_KEY;
-const TELAS={dono:["#garcom","#caixa","#cozinha","#resumo"],caixa:["#caixa","#garcom","#resumo"],garcom:["#garcom"],cozinha:["#cozinha"]};
+const TELAS={dono:["#garcom","#caixa","#cozinha","#resumo","#equipe"],caixa:["#caixa","#garcom","#resumo"],garcom:["#garcom"],cozinha:["#cozinha"]};
 (async()=>{
 if(SUPABASE_URL.startsWith("COLE")){$("aviso").textContent="Falta o arquivo config.js com a URL e a chave do Supabase.";return}
 const sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY),ok=r=>{if(r.error)throw r.error;return r.data};
 $("aviso").textContent="";
 const{data:{session}}=await sb.auth.getSession();
-if(!session){$("login").hidden=false;$("app").hidden=$("bar").hidden=true;
-$("entrar").onclick=async()=>{const{error}=await sb.auth.signInWithPassword({email:$("email").value.trim(),password:$("senha").value});if(error)$("erro").textContent="E-mail ou senha incorretos.";else location.reload()};return}
+const mostraLogin=()=>{$("login").hidden=false;$("app").hidden=$("bar").hidden=true};
+$("entrar").onclick=async()=>{const{error}=await sb.auth.signInWithPassword({email:$("email").value.trim(),password:$("senha").value});if(error)$("erro").textContent="E-mail ou senha incorretos.";else location.reload()};
+$("criar").onclick=async()=>{const erro=t=>$("erro").textContent=t,codigo=$("codigo").value.trim();if(!codigo)return erro("Digite o código de convite.");
+const{data:{session:atual}}=await sb.auth.getSession();
+if(!atual){const cred={email:$("email").value.trim(),password:$("senha").value};if(!cred.email||cred.password.length<6)return erro("Informe o e-mail e uma senha com 6 caracteres ou mais.");
+let r=await sb.auth.signUp(cred);if(r.error||!r.data.session)r=await sb.auth.signInWithPassword(cred);if(r.error)return erro("Não foi possível criar a conta. Confira o e-mail e a senha.")}
+const{error}=await sb.rpc("usar_convite",{p_codigo:codigo});if(error)return erro(error.message);location.reload()};
+if(!session){mostraLogin();return}
 $("sair").hidden=false;$("sair").onclick=async()=>{await sb.auth.signOut();location.reload()};
 const{data:m}=await sb.from("membros").select("papel").single();
-if(!m){$("aviso").textContent="Este usuário ainda não foi ligado a um estabelecimento.";$("app").hidden=$("bar").hidden=true;return}
-const telas=TELAS[m.papel];document.querySelectorAll("nav a").forEach(x=>x.hidden=!telas.includes(x.hash));
+if(!m){$("aviso").textContent="Digite o código de convite para liberar o acesso.";mostraLogin();return}
+const telas=TELAS[m.papel];
+async function equipe(){const{data,error}=await sb.rpc("equipe"),box=$("lista");box.textContent="";if(error){box.append(el("p","Não foi possível carregar a equipe."));return}
+for(const p of data){const r=el("div",null,"row");r.append(el("span",(p.nome||p.email)+" ("+p.papel+")"));
+if(p.papel!=="dono"){const x=el("button","Remover","alt");x.style.width="auto";x.style.borderRadius="12px";let certeza=false;x.onclick=async()=>{if(!certeza){certeza=true;x.textContent="Confirmar?";return}await sb.rpc("remover_membro",{p_id:p.id});equipe()};r.append(x)}box.append(r)}}
+$("convidar").onclick=async()=>{const nome=$("nnome").value.trim();if(!nome){toast("Digite o nome");return}
+const{data,error}=await sb.rpc("criar_convite",{p_nome:nome,p_papel:$("npapel").value});if(error){toast("Não foi possível gerar o código");return}
+$("conv").textContent="";$("conv").append(el("h2","Código de "+nome+": "+data),el("p","Vale por 7 dias e só funciona uma vez."));$("nnome").value=""};
+if(m.papel==="dono"){equipe();addEventListener("hashchange",equipe)}document.querySelectorAll("nav a").forEach(x=>x.hidden=!telas.includes(x.hash));
 const guarda=()=>{if(!telas.includes(location.hash)){location.hash=telas[0]}};addEventListener("hashchange",guarda);guarda();view();
 async function carregar(){try{const desde=new Date(Date.now()-2*864e5).toISOString();
 const l=ok(await sb.from("pedidos").select("id,dados").or("dados->>pago.eq.false,criado.gte."+desde));
