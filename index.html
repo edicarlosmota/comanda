@@ -49,7 +49,7 @@ nav{flex-wrap:wrap}nav a{flex:1 0 30%}
 <div id="login" hidden><h1>Entrar</h1><p><input id="email" type="email" placeholder="E-mail"></p><p><input id="senha" type="password" placeholder="Senha"></p><button id="entrar">Entrar</button><h2>Primeiro acesso?</h2><p><input id="codigo" placeholder="Código de convite" autocapitalize="characters"></p><button id="criar" class="alt">Criar conta com o código</button><p id="erro" role="alert"></p></div>
 <p id="aviso">Conectando…</p><div id="app"><button id="sair" class="alt" hidden>Sair</button>
 <nav><a href="#garcom">🧑‍🍳<br>Garçom</a><a href="#caixa">💰<br>Caixa</a><a href="#cozinha">🔥<br>Cozinha</a><a href="#resumo">📊<br>Resumo</a><a href="#equipe">👥<br>Equipe</a><a href="#cardapio">📋<br>Cardápio</a></nav>
-<div id="mapa"></div>
+<p id="pend" role="status" style="background:#ffb300;color:#241400;padding:10px;border-radius:12px;font-weight:600" hidden></p><div id="mapa"></div>
 <section id="g">
 <h1>Novo pedido</h1>
 <input id="mesa" placeholder="Mesa ou nome do cliente" maxlength="30">
@@ -101,8 +101,8 @@ if(cart[n]){cart[n].q++;[...$("extra").children].find(r=>r.dataset.n===n).queryS
 $("add").onclick=()=>{const n=$("on").value.trim(),p=+$("op").value;if(!n||!(p>0)||cart[n])return;cart[n]={p,q:1};line($("extra"),n,p);$("on").value=$("op").value="";total()};
 $("send").onclick=async()=>{const mesa=$("mesa").value.trim();if(!mesa){$("aviso").textContent="Informe a mesa antes de enviar.";$("mesa").focus();scrollTo(0,0);return}
 const id="p"+Date.now()+Math.random().toString(36).slice(2,6),o={mesa,itens:items(),t:Date.now(),pago:false};busy=true;total();
-try{if(db)await db.collection("pedidos").doc(id).set(o);else{orders[id]=o;caixa()}
-cart={};$("mesa").value="";menu();caixa();$("aviso").textContent="";$("busca").value="";toast("✅ Pedido enviado: "+mesa)}catch(e){$("aviso").textContent="Não foi enviado. Confira a internet e o acesso, e tente de novo."}
+try{let guardado=false;if(db)guardado=await db.collection("pedidos").doc(id).set(o)==="fila";else{orders[id]=o;caixa()}
+cart={};$("mesa").value="";menu();caixa();$("aviso").textContent="";$("busca").value="";toast(guardado?"📴 Sem internet: pedido guardado, ainda NÃO chegou ao caixa":"✅ Pedido enviado: "+mesa)}catch(e){$("aviso").textContent="Não foi enviado. Confira a internet e o acesso, e tente de novo."}
 busy=false;total();scrollTo(0,0)};
 let confirma="",prontos=0,tt;const pessoas={},taxa={};
 function toast(t){const e=$("toast");e.textContent=t;e.hidden=false;clearTimeout(tt);tt=setTimeout(()=>e.hidden=true,3500)}
@@ -127,14 +127,15 @@ for(const nome of fixas.concat(Object.keys(g).filter(x=>!fk.includes(x)).map(x=>
 b.onclick=()=>{if(location.hash==="#caixa"){document.querySelector('[data-k="'+k+'"]')?.scrollIntoView()}else{$("mesa").value=nome;caixa()}};if(g[k])b.append(el("small",R(g[k].reduce((t,[,o])=>t+sum(o.itens),0))));mapa.append(b)}
 if(g[atual]){ja.append(el("h2","Já na comanda"));for(const[id,o]of g[atual]){itensEm(ja,o);if(o.coz===2){const e=el("button","Pronto! Marcar como entregue");e.style.background="#2e7d32";e.onclick=()=>marca(id,{coz:3});ja.append(e)}}}
 for(const[k,l]of Object.entries(g)){const d=el("div",null,"mesa");d.dataset.k=k;d.append(el("h2",l[0][1].mesa));let tot=0;
-for(const[id,o]of l){d.append(el("small","Pedido das "+hora(o.t)+(o.coz===3?", entregue":o.coz===2?", pronto":o.coz===1?", na cozinha":cozinha(o).length?", novo":", só bebidas")));itensEm(d,o,true,id);tot+=sum(o.itens);
+for(const[id,o]of l){d.append(el("small","Pedido das "+hora(o.t)+(o.coz===3?", entregue":o.coz===2?", pronto":o.coz===1?", na cozinha":cozinha(o).length?", novo":", só bebidas")));itensEm(d,o,true,id);if((o.coz===1||o.coz===2)&&cozinha(o).length){const en=el("button","Marcar como entregue","alt");en.onclick=()=>marca(id,{coz:3});d.append(en)}tot+=sum(o.itens);
 if(!o.coz&&cozinha(o).length){const e=el("button","Enviar para cozinha");e.onclick=()=>marca(id,{coz:1});d.append(e)}}
 const tx=el("button",taxa[k]?"✅ Taxa de 10% incluída":"Incluir taxa de 10%","alt");tx.onclick=()=>{taxa[k]=!taxa[k];caixa()};if(taxa[k])tot*=1.1;d.append(el("h2","Total "+R(tot)),tx);
 const tr=el("select");tr.setAttribute("aria-label","Mudar de mesa");tr.append(el("option","🔀 Mudar ou juntar mesa"));for(const x of fixas)if(x.toLowerCase()!==k)tr.append(el("option",x));
 tr.onchange=async()=>{const nova=tr.value;for(const[id]of l)await marca(id,{mesa:nova});toast("Comanda movida para "+nova)};d.append(tr);const botao=(t,f,c)=>{const b=el("button",t,c);b.style.margin="0 6px 6px 0";b.onclick=f;d.append(b)};
 const q=el("select");q.setAttribute("aria-label","Dividir a conta");for(let n=1;n<=10;n++){const o=el("option",n===1?"Sem dividir":n+" pessoas: "+R(tot/n)+" cada");o.value=n;q.append(o)}q.value=pessoas[k]||1;q.onchange=()=>pessoas[k]=q.value;d.append(q);
 botao("🖨️ Imprimir conta",()=>imprimir(l[0][1].mesa,l.flatMap(([,o])=>o.itens),true,taxa[k]),"alt");
-if(confirma!==k)botao("Fechar conta",()=>{confirma=k;caixa()});
+const falta=l.some(([,o])=>cozinha(o).length&&o.coz!==3);
+if(falta){confirma="";d.append(el("p","⏳ Há comida ainda não entregue. A conta só fecha depois da entrega."))}else if(confirma!==k)botao("Fechar conta",()=>{confirma=k;caixa()});
 else{d.append(el("p","Como o cliente pagou?"));for(const forma of["Pix","Dinheiro","Débito","Crédito"])botao(forma,async()=>{confirma="";for(const[id]of l)await marca(id,{pago:true,forma,taxa:!!taxa[k],fechado:Date.now()})});botao("Voltar",()=>{confirma="";caixa()},"alt")}
 box.append(d)}
 for(const[id,o]of Object.entries(orders).sort((a,b)=>a[1].t-b[1].t))if(o.coz===1&&cozinha(o).length){const d=el("div",null,"mesa");d.append(el("h2",o.mesa+", há "+Math.max(0,Math.round((Date.now()-o.t)/6e4))+" min"));const im=el("button","🖨️ Imprimir","alt");im.onclick=()=>imprimir("Cozinha: "+o.mesa,cozinha(o));d.append(im);itensEm(d,{itens:cozinha(o)});const b=el("button","Marcar como pronto");b.onclick=()=>marca(id,{coz:2});d.append(b);fila.append(d)}
@@ -163,7 +164,7 @@ let r=await sb.auth.signUp(cred);if(r.error||!r.data.session)r=await sb.auth.sig
 const{error}=await sb.rpc("usar_convite",{p_codigo:codigo});if(error)return erro(error.message);location.reload()};
 if(!session){mostraLogin();return}
 $("sair").hidden=false;$("sair").onclick=async()=>{await sb.auth.signOut();location.reload()};
-const{data:m}=await sb.from("membros").select("papel").single();
+const{data:m,error:em}=await sb.from("membros").select("papel").single();if(em&&!em.code){$("aviso").textContent="Sem internet. Recarregue quando a conexão voltar.";$("app").hidden=$("bar").hidden=true;return}
 if(!m){$("aviso").textContent="Digite o código de convite para liberar o acesso.";mostraLogin();return}
 const telas=TELAS[m.papel];
 async function equipe(){const{data,error}=await sb.rpc("equipe"),box=$("lista");box.textContent="";if(error){box.append(el("p","Não foi possível carregar a equipe."));return}
@@ -193,7 +194,12 @@ const guarda=()=>{if(!telas.includes(location.hash)){location.hash=telas[0]}};ad
 async function carregar(){try{const desde=new Date(Date.now()-2*864e5).toISOString();
 const l=ok(await sb.from("pedidos").select("id,dados").or("dados->>pago.eq.false,criado.gte."+desde));
 orders=Object.fromEntries(l.map(x=>[x.id,x.dados]));caixa()}catch(e){$("aviso").textContent="Sem conexão. Confira a internet."}}
-db={collection:()=>({doc:id=>({set:async o=>{ok(await sb.from("pedidos").insert({id,dados:o}));carregar()},update:async c=>{ok(await sb.rpc("atualizar",{pid:id,campos:c}));await carregar()}})})};
+const chave="fila-"+session.user.id,ler=()=>{try{return JSON.parse(localStorage.getItem(chave))||[]}catch(e){return[]}};
+let enviando=false;
+function pendentes(){const n=ler().length,e=$("pend");e.hidden=!n&&navigator.onLine;e.textContent=(navigator.onLine?"⏳ ":"📴 Sem internet. ")+(n?n+" pedido(s) aguardando envio. Não feche o app e avise o caixa.":"")}
+async function reenviar(){if(enviando)return;enviando=true;try{for(const x of ler()){const{error}=await sb.from("pedidos").insert(x);if(error&&error.code!=="23505")break;localStorage.setItem(chave,JSON.stringify(ler().filter(y=>y.id!==x.id)));toast("✅ Pedido guardado foi enviado: "+x.dados.mesa);carregar()}}finally{enviando=false;pendentes()}}
+addEventListener("online",reenviar);addEventListener("offline",pendentes);setInterval(reenviar,15000);reenviar();
+db={collection:()=>({doc:id=>({set:async o=>{const{error}=await sb.from("pedidos").insert({id,dados:o});if(error){if(error.code)throw error;const f=ler();f.push({id,dados:o});localStorage.setItem(chave,JSON.stringify(f));pendentes();return "fila"}carregar()},update:async c=>{ok(await sb.rpc("atualizar",{pid:id,campos:c}));await carregar()}})})};
 sb.channel("pedidos").on("postgres_changes",{event:"*",schema:"public",table:"pedidos"},carregar).subscribe();
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)carregar()});setInterval(carregar,30000);carregar()})();
 </script></body></html>
