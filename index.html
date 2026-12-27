@@ -29,6 +29,10 @@ button{background:#c62828;color:#fff;border-radius:10px}
 h2,summary{color:var(--pen)}details{background:var(--card);border-radius:12px;padding:0 12px;margin:8px 0;border-left:8px solid #ffb300}
 details:nth-child(2){border-color:#e65100}details:nth-child(3){border-color:#00897b}details:nth-child(4){border-color:#c62828}
 .mesa{border-radius:14px;border-top:8px solid #e65100}#k .mesa{border-color:#00897b}
+nav{position:sticky;top:0;z-index:2;background:var(--bg);padding:8px 0}button{box-shadow:0 3px 8px #0003;transition:transform .1s}button:active{transform:scale(.94)}
+.mesa,details{box-shadow:0 4px 12px #0002}#mapa small{display:block;color:inherit}
+#toast{position:fixed;left:16px;right:16px;bottom:90px;background:#2e7d32;color:#fff;padding:14px;border-radius:12px;text-align:center;font-weight:600;z-index:5}
+#cupom{display:none}@media print{@page{margin:4mm}body{background:#fff}body>*{display:none!important}body>#cupom{display:block!important;color:#000;width:72mm;font:13px monospace}#cupom p{display:flex;justify-content:space-between;gap:8px;margin:3px 0}}
 </style></head><body><main>
 <header>🍕 Comanda Digital 🍻</header>
 <div id="login" hidden><h1>Entrar</h1><p><input id="email" type="email" placeholder="E-mail"></p><p><input id="senha" type="password" placeholder="Senha"></p><button id="entrar">Entrar</button><p id="erro"></p></div>
@@ -44,6 +48,7 @@ details:nth-child(2){border-color:#e65100}details:nth-child(3){border-color:#008
 <div class="row"><select id="tam"><option value="0">Pequena, 4 pedaços</option><option value="1">Média, 8 pedaços</option><option value="2">Grande, 12 pedaços</option></select><button id="piz">Adicionar</button></div>
 <select id="sab2" aria-label="Segundo sabor"><option value="-1">Inteira (sem meio a meio)</option></select>
 <input id="obs" placeholder="Observação (sem cebola, borda…)" maxlength="80">
+<input id="busca" type="search" placeholder="🔎 Buscar no cardápio">
 <div id="menu"></div>
 <h2>Outro item</h2>
 <input id="on" placeholder="Nome do item" maxlength="60">
@@ -55,6 +60,8 @@ details:nth-child(2){border-color:#e65100}details:nth-child(3){border-color:#008
 <section id="r" hidden><h1>Fechamento do dia</h1><div id="dia"></div></section>
 </div></main>
 <div id="bar"><button id="send" disabled>Enviar ao caixa</button></div>
+<div id="cupom"></div><div id="toast" role="status" hidden></div>
+<script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 const M={Bebidas:"Cerveja 600ml:10,Long neck:10,Lata:6,Refri 1L:12,Refri 1,5L:15,Refri 2L:17,H2O:6,Água:4,Suco:8,Vitamina:10,Chopp:12",Porções:"Fritas especial:30,Fritas:25,Fritas kids:15,Panceta:60,Filé c/ fritas:70,Carne de sol c/ fritas:60",Petiscos:"Kibe:25,Bolinha de queijo:25,Tábua de frios:60,Mini tábua de frios:40,Mini pastéis ou coxinha:25,Pastel:10,Pastel de carne:12",Espetos:"Espeto completo:12,Espeto c/ beiju:10,Espeto:8"};
@@ -76,9 +83,15 @@ $("add").onclick=()=>{const n=$("on").value.trim(),p=+$("op").value;if(!n||!(p>0
 $("send").onclick=async()=>{const mesa=$("mesa").value.trim();if(!mesa){$("aviso").textContent="Informe a mesa antes de enviar.";$("mesa").focus();scrollTo(0,0);return}
 const id="p"+Date.now()+Math.random().toString(36).slice(2,6),o={mesa,itens:items(),t:Date.now(),pago:false};busy=true;total();
 try{if(db)await db.collection("pedidos").doc(id).set(o);else{orders[id]=o;caixa()}
-cart={};$("mesa").value="";menu();caixa();$("aviso").textContent="Pedido da mesa "+mesa+" enviado."}catch(e){$("aviso").textContent="Não foi enviado. Confira a internet e o acesso, e tente de novo."}
+cart={};$("mesa").value="";menu();caixa();$("aviso").textContent="";$("busca").value="";toast("✅ Pedido enviado: "+mesa)}catch(e){$("aviso").textContent="Não foi enviado. Confira a internet e o acesso, e tente de novo."}
 busy=false;total();scrollTo(0,0)};
-let confirma="",prontos=0;
+let confirma="",prontos=0,tt;const pessoas={};
+function toast(t){const e=$("toast");e.textContent=t;e.hidden=false;clearTimeout(tt);tt=setTimeout(()=>e.hidden=true,3500)}
+function imprimir(titulo,itens,preco){const c=$("cupom");c.textContent="";c.append(el("h2",titulo),el("p",new Date().toLocaleString("pt-BR")));
+for(const i of itens){const p=el("p");p.append(el("span",i.q+"x "+i.n));if(preco)p.append(el("span",R(i.p*i.q)));c.append(p)}
+if(preco){c.append(el("h2","Total "+R(sum(itens))),el("p","Não é documento fiscal."))}print()}
+$("busca").oninput=()=>{const limpa=t=>t.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase(),q=limpa($("busca").value.trim());
+for(const d of $("menu").children){let achou=false;for(const r of d.querySelectorAll(".row")){r.hidden=!limpa(r.dataset.n).includes(q);achou=achou||!r.hidden}d.hidden=!achou;d.open=!!q&&achou}};
 const abertos=()=>Object.entries(orders).filter(([,o])=>!o.pago).sort((a,b)=>a[1].t-b[1].t),
 hora=t=>new Date(t).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
 const bebidas=[...M.Bebidas.matchAll(/(.+?):(\d+)(?:,|$)/g)].map(m=>m[1]),cozinha=o=>o.itens.filter(i=>!bebidas.includes(i.n));
@@ -90,18 +103,20 @@ function caixa(){const box=$("contas"),fila=$("fila"),mapa=$("mapa"),ja=$("ja"),
 for(const[id,o]of abertos())(g[o.mesa.toLowerCase()]??=[]).push([id,o]);
 const atual=$("mesa").value.trim().toLowerCase();
 const fixas=Array.from({length:20},(_,i)=>"Mesa "+(i+1)),fk=fixas.map(x=>x.toLowerCase()),qtd=abertos().filter(([,o])=>o.coz===2).length;
-if(qtd>prontos&&!$("g").hidden)try{navigator.vibrate(300)}catch(e){}prontos=qtd;
+if(qtd>prontos&&!$("g").hidden){toast("🔔 Pedido pronto!");try{navigator.vibrate(300);const a=new AudioContext(),o=a.createOscillator();o.connect(a.destination);o.start();o.stop(a.currentTime+.25)}catch(e){}}prontos=qtd;
 for(const nome of fixas.concat(Object.keys(g).filter(x=>!fk.includes(x)).map(x=>g[x][0][1].mesa))){const k=nome.toLowerCase(),pr=g[k]?.some(([,o])=>o.coz===2),b=el("button",pr?nome+" 🔔":nome,pr?"pr":g[k]?"oc":"");
-b.onclick=()=>{if(location.hash==="#caixa"){document.querySelector('[data-k="'+k+'"]')?.scrollIntoView()}else{$("mesa").value=nome;caixa()}};mapa.append(b)}
+b.onclick=()=>{if(location.hash==="#caixa"){document.querySelector('[data-k="'+k+'"]')?.scrollIntoView()}else{$("mesa").value=nome;caixa()}};if(g[k])b.append(el("small",R(g[k].reduce((t,[,o])=>t+sum(o.itens),0))));mapa.append(b)}
 if(g[atual]){ja.append(el("h2","Já na comanda"));for(const[id,o]of g[atual]){itensEm(ja,o);if(o.coz===2){const e=el("button","Pronto! Marcar como entregue");e.style.background="#2e7d32";e.onclick=()=>marca(id,{coz:3});ja.append(e)}}}
 for(const[k,l]of Object.entries(g)){const d=el("div",null,"mesa");d.dataset.k=k;d.append(el("h2",l[0][1].mesa));let tot=0;
 for(const[id,o]of l){d.append(el("small","Pedido das "+hora(o.t)+(o.coz===3?", entregue":o.coz===2?", pronto":o.coz===1?", na cozinha":cozinha(o).length?", novo":", só bebidas")));itensEm(d,o,true,id);tot+=sum(o.itens);
 if(!o.coz&&cozinha(o).length){const e=el("button","Enviar para cozinha");e.onclick=()=>marca(id,{coz:1});d.append(e)}}
 d.append(el("h2","Total "+R(tot)));const botao=(t,f,c)=>{const b=el("button",t,c);b.style.margin="0 6px 6px 0";b.onclick=f;d.append(b)};
+const q=el("select");q.setAttribute("aria-label","Dividir a conta");for(let n=1;n<=10;n++){const o=el("option",n===1?"Sem dividir":n+" pessoas: "+R(tot/n)+" cada");o.value=n;q.append(o)}q.value=pessoas[k]||1;q.onchange=()=>pessoas[k]=q.value;d.append(q);
+botao("🖨️ Imprimir conta",()=>imprimir(l[0][1].mesa,l.flatMap(([,o])=>o.itens),true),"alt");
 if(confirma!==k)botao("Fechar conta",()=>{confirma=k;caixa()});
 else{d.append(el("p","Como o cliente pagou?"));for(const forma of["Pix","Dinheiro","Débito","Crédito"])botao(forma,async()=>{confirma="";for(const[id]of l)await marca(id,{pago:true,forma,fechado:Date.now()})});botao("Voltar",()=>{confirma="";caixa()},"alt")}
 box.append(d)}
-for(const[id,o]of Object.entries(orders).sort((a,b)=>a[1].t-b[1].t))if(o.coz===1&&cozinha(o).length){const d=el("div",null,"mesa");d.append(el("h2",o.mesa+", "+hora(o.t)));itensEm(d,{itens:cozinha(o)});const b=el("button","Marcar como pronto");b.onclick=()=>marca(id,{coz:2});d.append(b);fila.append(d)}
+for(const[id,o]of Object.entries(orders).sort((a,b)=>a[1].t-b[1].t))if(o.coz===1&&cozinha(o).length){const d=el("div",null,"mesa");d.append(el("h2",o.mesa+", há "+Math.max(0,Math.round((Date.now()-o.t)/6e4))+" min"));const im=el("button","🖨️ Imprimir","alt");im.onclick=()=>imprimir("Cozinha: "+o.mesa,cozinha(o));d.append(im);itensEm(d,{itens:cozinha(o)});const b=el("button","Marcar como pronto");b.onclick=()=>marca(id,{coz:2});d.append(b);fila.append(d)}
 if(!box.children.length)box.append(el("p","Nenhuma conta aberta."));if(!fila.children.length)fila.append(el("p","Nenhum pedido na fila."));resumo()}
 function resumo(){const box=$("dia"),dia=t=>new Date(t-6*36e5).toDateString(),formas={},itens={},contas=new Set();let tot=0;box.textContent="";
 for(const o of Object.values(orders))if(o.forma&&dia(o.fechado)===dia(Date.now())){const v=sum(o.itens);tot+=v;formas[o.forma]=(formas[o.forma]||0)+v;contas.add(o.mesa.toLowerCase()+o.fechado.toString().slice(0,-4));for(const i of o.itens)itens[i.n]=(itens[i.n]||0)+i.q}
@@ -111,10 +126,10 @@ bloco("Mais vendidos",Object.entries(itens).sort((a,b)=>b[1]-a[1]).slice(0,5).ma
 $("mesa").oninput=caixa;
 function view(){const h=location.hash,c=h==="#caixa",k=h==="#cozinha",r=h==="#resumo";$("g").hidden=$("bar").hidden=c||k||r;$("c").hidden=!c;$("k").hidden=!k;$("r").hidden=!r;$("mapa").hidden=k||r;document.querySelectorAll("nav a").forEach(a=>a.className=a.hash===(c||k||r?h:"#garcom")?"on":"")}
 addEventListener("hashchange",view);menu();view();caixa();
-const SUPABASE_URL="https://ydwexsjngdiwwepnaizl.supabase.co",SUPABASE_KEY="sb_publishable_0q-dbyc9M8G5ZZ3w7a-Qbg_nDlDDYsa";
+const SUPABASE_URL=window.SUPABASE_URL||"COLE",SUPABASE_KEY=window.SUPABASE_KEY;
 const TELAS={dono:["#garcom","#caixa","#cozinha","#resumo"],caixa:["#caixa","#garcom","#resumo"],garcom:["#garcom"],cozinha:["#cozinha"]};
 (async()=>{
-if(SUPABASE_URL.startsWith("COLE")){$("aviso").textContent="Falta colar a URL e a chave do Supabase no arquivo.";return}
+if(SUPABASE_URL.startsWith("COLE")){$("aviso").textContent="Falta o arquivo config.js com a URL e a chave do Supabase.";return}
 const sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY),ok=r=>{if(r.error)throw r.error;return r.data};
 $("aviso").textContent="";
 const{data:{session}}=await sb.auth.getSession();
