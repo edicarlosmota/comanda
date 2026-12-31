@@ -54,7 +54,8 @@ input,select{border-width:2px}input:focus,select:focus{outline:3px solid #ff8f00
 @media print{@page{margin:4mm}body{background:#fff}body>*{display:none!important}body>#cupom{display:block!important;color:#000;width:72mm;font:13px monospace}#cupom p{display:flex;justify-content:space-between;gap:8px;margin:3px 0}}
 </style></head><body><main>
 <header>🍕 Comanda Digital 🍻</header>
-<div id="login" hidden><h1>Entrar</h1><p><input id="email" type="email" placeholder="E-mail"></p><p><input id="senha" type="password" placeholder="Senha"></p><button id="entrar">Entrar</button><h2>Primeiro acesso?</h2><p><input id="codigo" placeholder="Código de convite" autocapitalize="characters"></p><button id="criar" class="alt">Criar conta com o código</button><p id="erro" role="alert"></p></div>
+<div id="nova" hidden><h1>Nova senha</h1><input id="senha2" type="password" placeholder="Nova senha (6 caracteres ou mais)"><button id="trocar">Salvar senha</button></div>
+<div id="login" hidden><h1>Entrar</h1><p><input id="email" type="email" placeholder="E-mail"></p><p><input id="senha" type="password" placeholder="Senha"></p><button id="entrar">Entrar</button> <button id="esqueci" class="alt">Esqueci minha senha</button><h2>Primeiro acesso?</h2><p><input id="codigo" placeholder="Código de convite" autocapitalize="characters"></p><button id="criar" class="alt">Criar conta com o código</button><p id="erro" role="alert"></p></div>
 <p id="aviso">Conectando…</p><div id="app"><button id="sair" class="alt" hidden>Sair</button>
 <nav><a href="#garcom">🧑‍🍳<br>Garçom</a><a href="#caixa">💰<br>Caixa</a><a href="#cozinha">🔥<br>Cozinha</a><a href="#resumo">📊<br>Resumo</a><a href="#equipe">👥<br>Equipe</a><a href="#cardapio">📋<br>Cardápio</a><a href="#admin">🛠️<br>Admin</a></nav>
 <p id="pend" role="status" style="background:#ffb300;color:#241400;padding:10px;border-radius:12px;font-weight:600" hidden></p><p id="venc" role="alert" style="background:#c62828;color:#fff;padding:12px;border-radius:12px;font-weight:600" hidden></p><div id="mapa"></div>
@@ -76,7 +77,7 @@ input,select{border-width:2px}input:focus,select:focus{outline:3px solid #ff8f00
 </section>
 <section id="c" hidden><h1>Contas abertas</h1><div id="contas"></div></section>
 <section id="k" hidden><h1>Cozinha</h1><div id="fila"></div></section>
-<section id="r" hidden><h1>Relatórios</h1><select id="periodo" aria-label="Período"><option value="1">Hoje</option><option value="7">Últimos 7 dias</option><option value="30">Últimos 30 dias</option><option value="mes">Por mês</option><option value="ano">Por ano</option></select><input id="ref" type="month" aria-label="Mês de referência" hidden><div id="dia"></div></section>
+<section id="r" hidden><h1>Relatórios</h1><select id="periodo" aria-label="Período"><option value="1">Hoje</option><option value="7">Últimos 7 dias</option><option value="30">Últimos 30 dias</option><option value="mes">Por mês</option><option value="ano">Por ano</option></select><input id="ref" type="month" aria-label="Mês de referência" hidden><div id="dia"></div><div id="canc"></div></section>
 <section id="e" hidden><h1>Equipe</h1><h2>Nome do estabelecimento</h2><input id="bnome" maxlength="30"><button id="bsalvar">Salvar nome</button><h2>Logo</h2><input id="blogo" type="file" accept="image/*"><button id="semlogo" class="alt">Remover logo</button><h2>Funcionários</h2><input id="nnome" placeholder="Nome do funcionário" maxlength="40">
 <select id="npapel"><option value="garcom">Garçom</option><option value="caixa">Caixa</option><option value="cozinha">Cozinha</option></select>
 <button id="convidar">Gerar código de convite</button><div id="conv"></div><div id="lista"></div></section>
@@ -126,7 +127,7 @@ let bebidas=[];const cozinha=o=>o.itens.filter(i=>!bebidas.includes(i.n));
 const cli=l=>l?.map(([,o])=>o.cliente).filter(Boolean).pop()||"",titulo=l=>l[0][1].mesa+(cli(l)?" · "+cli(l):"");
 let logoBar="",nomeBar="",apagar="",hist=null,autor="";
 function itensEm(d,o,preco,id){o.itens.forEach((i,j)=>{const r=el("div",null,"row");r.append(el("span",i.q+"x "+i.n));if(preco)r.append(el("span",R(i.p*i.q)));
-if(id){const x=el("button",apagar===id+j?"Cancelar?":"✕","alt");x.onclick=()=>{if(apagar!==id+j){apagar=id+j;return caixa()}apagar="";const it=o.itens.filter((_,y)=>y!==j),c={itens:it};if(!it.length)c.pago=true;if(!cozinha(c).length)c.coz=0;marca(id,c)};r.append(x)}d.append(r)})}
+if(id){const x=el("button",apagar===id+j?"Cancelar?":"✕","alt");x.onclick=()=>{if(apagar!==id+j){apagar=id+j;return caixa()}apagar="";const motivo=(prompt("Motivo do cancelamento:")||"").trim();if(!motivo)return caixa();const it=o.itens.filter((_,y)=>y!==j),c={itens:it,motivo};if(!it.length)c.pago=true;if(!cozinha(c).length)c.coz=0;marca(id,c)};r.append(x)}d.append(r)})}
 async function marca(id,campos){try{if(db)await db.collection("pedidos").doc(id).update(campos);else Object.assign(orders[id],campos)}catch(e){$("aviso").textContent="Não foi possível salvar. Tente de novo."}caixa()}
 function caixa(){const box=$("contas"),fila=$("fila"),mapa=$("mapa"),ja=$("ja"),g={};box.textContent=fila.textContent=mapa.textContent=ja.textContent="";
 for(const[id,o]of abertos())(g[o.mesa.toLowerCase()]??=[]).push([id,o]);
@@ -167,7 +168,7 @@ const SUPABASE_URL=window.SUPABASE_URL||"COLE",SUPABASE_KEY=window.SUPABASE_KEY;
 const TELAS={dono:["#garcom","#caixa","#cozinha","#resumo","#equipe","#cardapio"],caixa:["#caixa","#garcom","#resumo"],garcom:["#garcom"],cozinha:["#cozinha"]};
 (async()=>{
 if(SUPABASE_URL.startsWith("COLE")){$("aviso").textContent="Falta o arquivo config.js com a URL e a chave do Supabase.";return}
-const sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY),ok=r=>{if(r.error)throw r.error;return r.data};
+const volta=location.hash,recupera=volta.includes("type=recovery"),sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY),ok=r=>{if(r.error)throw r.error;return r.data};
 $("aviso").textContent="";
 const{data:{session}}=await sb.auth.getSession();
 const mostraLogin=()=>{$("login").hidden=false;$("app").hidden=$("bar").hidden=true};
@@ -177,6 +178,11 @@ const{data:{session:atual}}=await sb.auth.getSession();
 if(!atual){const cred={email:$("email").value.trim(),password:$("senha").value};if(!cred.email||cred.password.length<6)return erro("Informe o e-mail e uma senha com 6 caracteres ou mais.");
 let r=await sb.auth.signUp(cred);if(r.error||!r.data.session)r=await sb.auth.signInWithPassword(cred);if(r.error)return erro("Não foi possível criar a conta. Confira o e-mail e a senha.")}
 const{error}=await sb.rpc("usar_convite",{p_codigo:codigo});if(error)return erro(error.message);location.reload()};
+$("esqueci").onclick=async()=>{const email=$("email").value.trim();if(!email){$("erro").textContent="Digite seu e-mail e toque de novo.";return}
+const{error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});$("erro").textContent=error?"Não foi possível enviar agora. Tente mais tarde.":"Se o e-mail estiver cadastrado, você receberá um link."};
+if(volta.includes("error_code="))$("erro").textContent="Link inválido ou vencido. Peça um novo.";
+if(recupera&&session){$("nova").hidden=false;$("app").hidden=$("bar").hidden=true;$("trocar").onclick=async()=>{const password=$("senha2").value;if(password.length<6){toast("Use 6 caracteres ou mais");return}
+const{error}=await sb.auth.updateUser({password});if(error)toast("Não foi possível trocar a senha");else{history.replaceState(null,"",location.pathname);location.reload()}};return}
 if(!session){mostraLogin();return}
 $("sair").hidden=false;$("sair").onclick=async()=>{await sb.auth.signOut();location.reload()};
 const{data:m,error:em}=await sb.from("membros").select("papel,nome").single();if(em&&!em.code){$("aviso").textContent="Sem internet. Recarregue quando a conexão voltar.";$("app").hidden=$("bar").hidden=true;return}
@@ -184,7 +190,11 @@ if(!m){$("aviso").textContent="Digite o código de convite para liberar o acesso
 const telas=TELAS[m.papel];autor=m.nome||session.user.email.split("@")[0];
 async function historico(){const p=$("periodo").value;$("ref").hidden=p!=="mes"&&p!=="ano";if(p!=="1"){const[ini,fim]=faixa(),desde=new Date(+ini-2*864e5).toISOString(),ate=new Date(+fim+2*864e5).toISOString(),l=[];
 try{for(let i=0;;i+=1000){const d=ok(await sb.from("pedidos").select("dados").gte("criado",desde).lte("criado",ate).order("id").range(i,i+999));l.push(...d.map(x=>x.dados));if(d.length<1000)break}hist=l}catch(e){hist=null;toast("Não foi possível carregar o relatório")}}resumo()}
-$("ref").value=new Date().toLocaleDateString("en-CA").slice(0,7);$("periodo").onchange=$("ref").onchange=()=>{hist=null;historico()};addEventListener("hashchange",()=>{if(location.hash==="#resumo")historico()});
+$("ref").value=new Date().toLocaleDateString("en-CA").slice(0,7);async function cancelados(){const box=$("canc");box.textContent="";if(m.papel!=="dono")return;const{data,error}=await sb.from("cancelamentos").select("*").order("quando",{ascending:false}).limit(30);if(error)return;
+const d=el("div",null,"mesa");d.append(el("h2","Últimos cancelamentos"));for(const x of data){const r=el("div",null,"row"),t=el("span",x.qtd+"x "+x.item+" ");t.append(el("small",x.mesa+", "+new Date(x.quando).toLocaleString("pt-BR")+", por "+x.quem+". Motivo: "+(x.motivo||"não informado")));r.append(t,el("span",R(+x.valor)));d.append(r)}
+if(!data.length)d.append(el("p","Nenhum cancelamento."));box.append(d)}
+addEventListener("hashchange",()=>{if(location.hash==="#resumo")cancelados()});if(location.hash==="#resumo")cancelados();
+$("periodo").onchange=$("ref").onchange=()=>{hist=null;historico()};addEventListener("hashchange",()=>{if(location.hash==="#resumo")historico()});
 async function equipe(){const{data,error}=await sb.rpc("equipe"),box=$("lista");box.textContent="";if(error){box.append(el("p","Não foi possível carregar a equipe."));return}
 for(const p of data){const r=el("div",null,"row");r.append(el("span",(p.nome||p.email)+" ("+p.papel+")"));
 if(p.papel!=="dono"){const x=el("button","Remover","alt");x.style.width="auto";x.style.borderRadius="12px";let certeza=false;x.onclick=async()=>{if(!certeza){certeza=true;x.textContent="Confirmar?";return}await sb.rpc("remover_membro",{p_id:p.id});equipe()};r.append(x)}box.append(r)}}
