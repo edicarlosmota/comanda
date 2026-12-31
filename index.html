@@ -43,6 +43,14 @@ details,.mesa{border-radius:18px}summary{font-size:24px}.mesa{padding:16px}
 #bar{border-radius:22px 22px 0 0;box-shadow:0 -6px 20px #0003}#bar button{min-height:54px;font-size:19px;background:linear-gradient(135deg,#43a047,#1b5e20)}
 }
 nav{flex-wrap:wrap}nav a{flex:1 0 30%}
+@media screen{
+body{background:linear-gradient(180deg,#ff8f0026,transparent 320px) no-repeat,var(--bg)}
+header{display:flex;align-items:center;justify-content:center;gap:12px;border:0;border-radius:24px;margin:0 0 8px;padding:14px}header img{width:58px;height:58px;object-fit:contain;background:#fff;border-radius:50%;padding:4px;box-shadow:0 0 0 3px #ffca28}
+h1{font-size:30px;border-left:6px solid #ff8f00;padding-left:10px}
+details .row{background:var(--bg);border:0;border-radius:14px;padding:10px 12px;margin-bottom:8px}
+#mapa{gap:10px}#mapa button{box-shadow:0 4px 0 #00695c55}#mapa .oc{background:linear-gradient(160deg,#ffd54f,#ffa000)}#mapa small{font-size:12px;overflow-wrap:anywhere}
+input,select{border-width:2px}input:focus,select:focus{outline:3px solid #ff8f0066;border-color:#ff8f00}
+}
 @media print{@page{margin:4mm}body{background:#fff}body>*{display:none!important}body>#cupom{display:block!important;color:#000;width:72mm;font:13px monospace}#cupom p{display:flex;justify-content:space-between;gap:8px;margin:3px 0}}
 </style></head><body><main>
 <header>🍕 Comanda Digital 🍻</header>
@@ -52,7 +60,7 @@ nav{flex-wrap:wrap}nav a{flex:1 0 30%}
 <p id="pend" role="status" style="background:#ffb300;color:#241400;padding:10px;border-radius:12px;font-weight:600" hidden></p><p id="venc" role="alert" style="background:#c62828;color:#fff;padding:12px;border-radius:12px;font-weight:600" hidden></p><div id="mapa"></div>
 <section id="g">
 <h1>Novo pedido</h1>
-<input id="mesa" placeholder="Mesa ou nome do cliente" maxlength="30">
+<input id="mesa" placeholder="Mesa" maxlength="30"><input id="cliente" placeholder="👤 Nome do cliente (opcional)" maxlength="30">
 <div id="ja"></div>
 <h2>Pizzas</h2>
 <select id="sab"></select>
@@ -68,8 +76,8 @@ nav{flex-wrap:wrap}nav a{flex:1 0 30%}
 </section>
 <section id="c" hidden><h1>Contas abertas</h1><div id="contas"></div></section>
 <section id="k" hidden><h1>Cozinha</h1><div id="fila"></div></section>
-<section id="r" hidden><h1>Relatórios</h1><select id="periodo" aria-label="Período"><option value="1">Hoje</option><option value="7">Últimos 7 dias</option><option value="30">Últimos 30 dias</option></select><div id="dia"></div></section>
-<section id="e" hidden><h1>Equipe</h1><h2>Nome do estabelecimento</h2><input id="bnome" maxlength="30"><button id="bsalvar">Salvar nome</button><h2>Funcionários</h2><input id="nnome" placeholder="Nome do funcionário" maxlength="40">
+<section id="r" hidden><h1>Relatórios</h1><select id="periodo" aria-label="Período"><option value="1">Hoje</option><option value="7">Últimos 7 dias</option><option value="30">Últimos 30 dias</option><option value="mes">Por mês</option><option value="ano">Por ano</option></select><input id="ref" type="month" aria-label="Mês de referência" hidden><div id="dia"></div></section>
+<section id="e" hidden><h1>Equipe</h1><h2>Nome do estabelecimento</h2><input id="bnome" maxlength="30"><button id="bsalvar">Salvar nome</button><h2>Logo</h2><input id="blogo" type="file" accept="image/*"><button id="semlogo" class="alt">Remover logo</button><h2>Funcionários</h2><input id="nnome" placeholder="Nome do funcionário" maxlength="40">
 <select id="npapel"><option value="garcom">Garçom</option><option value="caixa">Caixa</option><option value="cozinha">Cozinha</option></select>
 <button id="convidar">Gerar código de convite</button><div id="conv"></div><div id="lista"></div></section>
 <section id="m" hidden><h1>Cardápio</h1><input id="pcat" placeholder="Categoria (ex.: Bebidas)" list="cats"><datalist id="cats"></datalist>
@@ -101,13 +109,13 @@ $("piz").onclick=()=>{if(!PIZZAS.length)return;const i=+$("sab").value,t=+$("tam
 if(cart[n]){cart[n].q++;[...$("extra").children].find(r=>r.dataset.n===n).querySelector("b").textContent=cart[n].q}else{cart[n]={p,q:1};line($("extra"),n,p)}$("obs").value="";$("sab2").value="-1";total()};
 $("add").onclick=()=>{const n=$("on").value.trim(),p=+$("op").value;if(!n||!(p>0)||cart[n])return;cart[n]={p,q:1};line($("extra"),n,p);$("on").value=$("op").value="";total()};
 $("send").onclick=async()=>{const mesa=$("mesa").value.trim();if(!mesa){$("aviso").textContent="Informe a mesa antes de enviar.";$("mesa").focus();scrollTo(0,0);return}
-const id="p"+Date.now()+Math.random().toString(36).slice(2,6),o={mesa,itens:items(),t:Date.now(),pago:false};busy=true;total();
+const id="p"+Date.now()+Math.random().toString(36).slice(2,6),o={mesa,cliente:$("cliente").value.trim(),itens:items(),t:Date.now(),pago:false};busy=true;total();
 try{let guardado=false;if(db)guardado=await db.collection("pedidos").doc(id).set(o)==="fila";else{orders[id]=o;caixa()}
-cart={};$("mesa").value="";menu();caixa();$("aviso").textContent="";$("busca").value="";toast(guardado?"📴 Sem internet: pedido guardado, ainda NÃO chegou ao caixa":"✅ Pedido enviado: "+mesa)}catch(e){$("aviso").textContent="Não foi enviado. Confira a internet e o acesso, e tente de novo."}
+cart={};$("mesa").value=$("cliente").value="";menu();caixa();$("aviso").textContent="";$("busca").value="";toast(guardado?"📴 Sem internet: pedido guardado, ainda NÃO chegou ao caixa":"✅ Pedido enviado: "+mesa)}catch(e){$("aviso").textContent="Não foi enviado. Confira a internet e o acesso, e tente de novo."}
 busy=false;total();scrollTo(0,0)};
 let confirma="",prontos=0,tt;const pessoas={},taxa={};
 function toast(t){const e=$("toast");e.textContent=t;e.hidden=false;clearTimeout(tt);tt=setTimeout(()=>e.hidden=true,3500)}
-function imprimir(titulo,itens,preco,tx){const c=$("cupom");c.textContent="";c.append(el("h2",nomeBar),el("h3",titulo),el("p",new Date().toLocaleString("pt-BR")));
+function imprimir(titulo,itens,preco,tx){const c=$("cupom");c.textContent="";if(logoBar){const i=el("img");i.src=logoBar;i.style.maxWidth="40mm";c.append(i)}c.append(el("h2",nomeBar),el("h3",titulo),el("p",new Date().toLocaleString("pt-BR")));
 for(const i of itens){const p=el("p");p.append(el("span",i.q+"x "+i.n));if(preco)p.append(el("span",R(i.p*i.q)));c.append(p)}
 if(preco){if(tx)c.append(el("p","Taxa de serviço: "+R(sum(itens)*.1)));c.append(el("h2","Total "+R(sum(itens)*(tx?1.1:1))),el("p","Não é documento fiscal."))}print()}
 $("busca").oninput=()=>{const limpa=t=>t.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase(),q=limpa($("busca").value.trim());
@@ -115,7 +123,8 @@ for(const d of $("menu").children){let achou=false;for(const r of d.querySelecto
 const abertos=()=>Object.entries(orders).filter(([,o])=>!o.pago).sort((a,b)=>a[1].t-b[1].t),
 hora=t=>new Date(t).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
 let bebidas=[];const cozinha=o=>o.itens.filter(i=>!bebidas.includes(i.n));
-let nomeBar="",apagar="",hist=null,autor="";
+const cli=l=>l?.map(([,o])=>o.cliente).filter(Boolean).pop()||"",titulo=l=>l[0][1].mesa+(cli(l)?" · "+cli(l):"");
+let logoBar="",nomeBar="",apagar="",hist=null,autor="";
 function itensEm(d,o,preco,id){o.itens.forEach((i,j)=>{const r=el("div",null,"row");r.append(el("span",i.q+"x "+i.n));if(preco)r.append(el("span",R(i.p*i.q)));
 if(id){const x=el("button",apagar===id+j?"Cancelar?":"✕","alt");x.onclick=()=>{if(apagar!==id+j){apagar=id+j;return caixa()}apagar="";const it=o.itens.filter((_,y)=>y!==j),c={itens:it};if(!it.length)c.pago=true;if(!cozinha(c).length)c.coz=0;marca(id,c)};r.append(x)}d.append(r)})}
 async function marca(id,campos){try{if(db)await db.collection("pedidos").doc(id).update(campos);else Object.assign(orders[id],campos)}catch(e){$("aviso").textContent="Não foi possível salvar. Tente de novo."}caixa()}
@@ -125,29 +134,33 @@ const atual=$("mesa").value.trim().toLowerCase();
 const fixas=Array.from({length:20},(_,i)=>"Mesa "+(i+1)),fk=fixas.map(x=>x.toLowerCase()),qtd=abertos().filter(([,o])=>o.coz===2).length;
 if(qtd>prontos&&!$("g").hidden){toast("🔔 Pedido pronto!");try{navigator.vibrate(300);const a=new AudioContext(),o=a.createOscillator();o.connect(a.destination);o.start();o.stop(a.currentTime+.25)}catch(e){}}prontos=qtd;
 for(const nome of fixas.concat(Object.keys(g).filter(x=>!fk.includes(x)).map(x=>g[x][0][1].mesa))){const k=nome.toLowerCase(),pr=g[k]?.some(([,o])=>o.coz===2),b=el("button",pr?nome+" 🔔":nome,pr?"pr":g[k]?"oc":"");
-b.onclick=()=>{if(location.hash==="#caixa"){document.querySelector('[data-k="'+k+'"]')?.scrollIntoView()}else{$("mesa").value=nome;caixa()}};if(g[k])b.append(el("small",R(g[k].reduce((t,[,o])=>t+sum(o.itens),0))));mapa.append(b)}
+b.onclick=()=>{if(location.hash==="#caixa"){document.querySelector('[data-k="'+k+'"]')?.scrollIntoView()}else{$("mesa").value=nome;$("cliente").value=cli(g[k]);caixa()}};if(cli(g[k]))b.append(el("small","👤 "+cli(g[k])));if(g[k])b.append(el("small",R(g[k].reduce((t,[,o])=>t+sum(o.itens),0))));mapa.append(b)}
 if(g[atual]){ja.append(el("h2","Já na comanda"));for(const[id,o]of g[atual]){itensEm(ja,o);if(o.coz===2){const e=el("button","Pronto! Marcar como entregue");e.style.background="#2e7d32";e.onclick=()=>marca(id,{coz:3});ja.append(e)}}}
-for(const[k,l]of Object.entries(g)){const d=el("div",null,"mesa");d.dataset.k=k;d.append(el("h2",l[0][1].mesa));let tot=0;
+for(const[k,l]of Object.entries(g)){const d=el("div",null,"mesa");d.dataset.k=k;d.append(el("h2",titulo(l)));let tot=0;
 for(const[id,o]of l){d.append(el("small","Pedido das "+hora(o.t)+(o.coz===3?", entregue":o.coz===2?", pronto":o.coz===1?", na cozinha":cozinha(o).length?", novo":", só bebidas")));itensEm(d,o,true,id);if((o.coz===1||o.coz===2)&&cozinha(o).length){const en=el("button","Marcar como entregue","alt");en.onclick=()=>marca(id,{coz:3});d.append(en)}tot+=sum(o.itens);
 if(!o.coz&&cozinha(o).length){const e=el("button","Enviar para cozinha");e.onclick=()=>marca(id,{coz:1});d.append(e)}}
 const tx=el("button",taxa[k]?"✅ Taxa de 10% incluída":"Incluir taxa de 10%","alt");tx.onclick=()=>{taxa[k]=!taxa[k];caixa()};if(taxa[k])tot*=1.1;d.append(el("h2","Total "+R(tot)),tx);
 const tr=el("select");tr.setAttribute("aria-label","Mudar de mesa");tr.append(el("option","🔀 Mudar ou juntar mesa"));for(const x of fixas)if(x.toLowerCase()!==k)tr.append(el("option",x));
 tr.onchange=async()=>{const nova=tr.value;for(const[id]of l)await marca(id,{mesa:nova});toast("Comanda movida para "+nova)};d.append(tr);const botao=(t,f,c)=>{const b=el("button",t,c);b.style.margin="0 6px 6px 0";b.onclick=f;d.append(b)};
 const q=el("select");q.setAttribute("aria-label","Dividir a conta");for(let n=1;n<=10;n++){const o=el("option",n===1?"Sem dividir":n+" pessoas: "+R(tot/n)+" cada");o.value=n;q.append(o)}q.value=pessoas[k]||1;q.onchange=()=>pessoas[k]=q.value;d.append(q);
-botao("🖨️ Imprimir conta",()=>imprimir(l[0][1].mesa,l.flatMap(([,o])=>o.itens),true,taxa[k]),"alt");
+botao("🖨️ Imprimir conta",()=>imprimir(titulo(l),l.flatMap(([,o])=>o.itens),true,taxa[k]),"alt");
 const falta=l.some(([,o])=>cozinha(o).length&&o.coz!==3);
 if(falta){confirma="";d.append(el("p","⏳ Há comida ainda não entregue. A conta só fecha depois da entrega."))}else if(confirma!==k)botao("Fechar conta",()=>{confirma=k;caixa()});
 else{d.append(el("p","Como o cliente pagou?"));for(const forma of["Pix","Dinheiro","Débito","Crédito"])botao(forma,async()=>{confirma="";for(const[id]of l)await marca(id,{pago:true,forma,taxa:!!taxa[k],fechado:Date.now()})});botao("Voltar",()=>{confirma="";caixa()},"alt")}
 box.append(d)}
-for(const[id,o]of Object.entries(orders).sort((a,b)=>a[1].t-b[1].t))if(o.coz===1&&cozinha(o).length){const d=el("div",null,"mesa");d.append(el("h2",o.mesa+", há "+Math.max(0,Math.round((Date.now()-o.t)/6e4))+" min"));const im=el("button","🖨️ Imprimir","alt");im.onclick=()=>imprimir("Cozinha: "+o.mesa,cozinha(o));d.append(im);itensEm(d,{itens:cozinha(o)});const b=el("button","Marcar como pronto");b.onclick=()=>marca(id,{coz:2});d.append(b);fila.append(d)}
+for(const[id,o]of Object.entries(orders).sort((a,b)=>a[1].t-b[1].t))if(o.coz===1&&cozinha(o).length){const d=el("div",null,"mesa");d.append(el("h2",o.mesa+(o.cliente?" · "+o.cliente:"")+", há "+Math.max(0,Math.round((Date.now()-o.t)/6e4))+" min"));const im=el("button","🖨️ Imprimir","alt");im.onclick=()=>imprimir("Cozinha: "+o.mesa,cozinha(o));d.append(im);itensEm(d,{itens:cozinha(o)});const b=el("button","Marcar como pronto");b.onclick=()=>marca(id,{coz:2});d.append(b);fila.append(d)}
 if(!box.children.length)box.append(el("p","Nenhuma conta aberta."));if(!fila.children.length)fila.append(el("p","Nenhum pedido na fila."));resumo()}
-function resumo(){const box=$("dia"),dia=t=>new Date(t-6*36e5).toDateString(),formas={},itens={},contas=new Set(),garcons={},dias=+$("periodo").value,ini=new Date(Date.now()-6*36e5);ini.setHours(6,0,0,0);ini.setDate(ini.getDate()-dias+1);let tot=0;box.textContent="";
-for(const o of(dias>1?hist||[]:Object.values(orders)))if(o.forma&&o.fechado>=ini.getTime()){const v=sum(o.itens)*(o.taxa?1.1:1);tot+=v;formas[o.forma]=(formas[o.forma]||0)+v;const g=o.por||"Sem nome";garcons[g]=(garcons[g]||0)+v;contas.add(o.mesa.toLowerCase()+o.fechado.toString().slice(0,-4));for(const i of o.itens)itens[i.n]=(itens[i.n]||0)+i.q}
+function faixa(){const p=$("periodo").value;if(p==="mes"||p==="ano"){const[y,m]=($("ref").value||new Date().toLocaleDateString("en-CA").slice(0,7)).split("-").map(Number);return p==="mes"?[new Date(y,m-1,1,6),new Date(y,m,1,6)]:[new Date(y,0,1,6),new Date(y+1,0,1,6)]}
+const i=new Date(Date.now()-6*36e5);i.setHours(6,0,0,0);i.setDate(i.getDate()-p+1);return[i,new Date(Date.now()+864e5)]}
+function resumo(){const meses={};const box=$("dia"),dia=t=>new Date(t-6*36e5).toDateString(),formas={},itens={},contas=new Set(),garcons={},p=$("periodo").value,[ini,fim]=faixa();let tot=0;box.textContent="";
+for(const o of(p!=="1"?hist||[]:Object.values(orders)))if(o.forma&&o.fechado>=+ini&&o.fechado<+fim){const v=sum(o.itens)*(o.taxa?1.1:1);tot+=v;formas[o.forma]=(formas[o.forma]||0)+v;const mm=new Date(o.fechado-6*36e5).getMonth();meses[mm]=(meses[mm]||0)+v;const g=o.por||"Sem nome";garcons[g]=(garcons[g]||0)+v;contas.add(o.mesa.toLowerCase()+o.fechado.toString().slice(0,-4));for(const i of o.itens)itens[i.n]=(itens[i.n]||0)+i.q}
 const bloco=(t,l)=>{const d=el("div",null,"mesa");d.append(el("h2",t));for(const[a,b]of l){const r=el("div",null,"row");r.append(el("span",a),el("span",b));d.append(r)}box.append(d)};
 bloco("Recebido "+R(tot),Object.entries(formas).map(([f,v])=>[f,R(v)]));
+if(p==="ano")bloco("Faturamento por mês",Object.entries(meses).map(([i,v])=>[new Date(2000,i,1).toLocaleDateString("pt-BR",{month:"long"}),R(v)]));
 bloco("Vendas por garçom",Object.entries(garcons).sort((a,b)=>b[1]-a[1]).map(([n,v])=>[n,R(v)]));
 bloco("Mais vendidos",Object.entries(itens).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([n,q])=>[n,q+" un."]))}
 $("mesa").oninput=caixa;
+$("cliente").onchange=async()=>{const n=$("cliente").value.trim(),k=$("mesa").value.trim().toLowerCase();for(const[id,o]of abertos())if(n&&o.mesa.toLowerCase()===k)await marca(id,{cliente:n})};
 function view(){const h=location.hash,c=h==="#caixa",k=h==="#cozinha",r=h==="#resumo",e=h==="#equipe",p=h==="#cardapio",ad=h==="#admin";$("ad").hidden=!ad;$("e").hidden=!e;$("m").hidden=!p;$("g").hidden=$("bar").hidden=c||k||r||e||p||ad;$("c").hidden=!c;$("k").hidden=!k;$("r").hidden=!r;$("mapa").hidden=k||r||e||p||ad;document.querySelectorAll("nav a").forEach(a=>a.className=a.hash===(c||k||r||e||p||ad?h:"#garcom")?"on":"")}
 addEventListener("hashchange",view);menu();view();caixa();
 const SUPABASE_URL=window.SUPABASE_URL||"COLE",SUPABASE_KEY=window.SUPABASE_KEY;
@@ -169,9 +182,9 @@ $("sair").hidden=false;$("sair").onclick=async()=>{await sb.auth.signOut();locat
 const{data:m,error:em}=await sb.from("membros").select("papel,nome").single();if(em&&!em.code){$("aviso").textContent="Sem internet. Recarregue quando a conexão voltar.";$("app").hidden=$("bar").hidden=true;return}
 if(!m){$("aviso").textContent="Digite o código de convite para liberar o acesso.";mostraLogin();return}
 const telas=TELAS[m.papel];autor=m.nome||session.user.email.split("@")[0];
-async function historico(){const dias=+$("periodo").value;if(dias>1){const desde=new Date(Date.now()-(dias+2)*864e5).toISOString(),l=[];
-try{for(let i=0;;i+=1000){const d=ok(await sb.from("pedidos").select("dados").gte("criado",desde).order("id").range(i,i+999));l.push(...d.map(x=>x.dados));if(d.length<1000)break}hist=l}catch(e){hist=null;toast("Não foi possível carregar o relatório")}}resumo()}
-$("periodo").onchange=()=>{hist=null;historico()};addEventListener("hashchange",()=>{if(location.hash==="#resumo")historico()});
+async function historico(){const p=$("periodo").value;$("ref").hidden=p!=="mes"&&p!=="ano";if(p!=="1"){const[ini,fim]=faixa(),desde=new Date(+ini-2*864e5).toISOString(),ate=new Date(+fim+2*864e5).toISOString(),l=[];
+try{for(let i=0;;i+=1000){const d=ok(await sb.from("pedidos").select("dados").gte("criado",desde).lte("criado",ate).order("id").range(i,i+999));l.push(...d.map(x=>x.dados));if(d.length<1000)break}hist=l}catch(e){hist=null;toast("Não foi possível carregar o relatório")}}resumo()}
+$("ref").value=new Date().toLocaleDateString("en-CA").slice(0,7);$("periodo").onchange=$("ref").onchange=()=>{hist=null;historico()};addEventListener("hashchange",()=>{if(location.hash==="#resumo")historico()});
 async function equipe(){const{data,error}=await sb.rpc("equipe"),box=$("lista");box.textContent="";if(error){box.append(el("p","Não foi possível carregar a equipe."));return}
 for(const p of data){const r=el("div",null,"row");r.append(el("span",(p.nome||p.email)+" ("+p.papel+")"));
 if(p.papel!=="dono"){const x=el("button","Remover","alt");x.style.width="auto";x.style.borderRadius="12px";let certeza=false;x.onclick=async()=>{if(!certeza){certeza=true;x.textContent="Confirmar?";return}await sb.rpc("remover_membro",{p_id:p.id});equipe()};r.append(x)}box.append(r)}}
@@ -194,10 +207,15 @@ if(!x.categoria||!x.nome||!(x.preco>0)||!x.preco_m!==!x.preco_g){toast("Preencha
 const{error}=await(editando?sb.from("produtos").update(x).eq("id",editando):sb.from("produtos").insert(x));
 if(error){toast("Não salvou. Já existe item com esse nome?");return}limpar();toast("✅ Item salvo");cardapio()};
 cardapio();
-if(m.papel==="dono"){equipe();addEventListener("hashchange",equipe)}const{data:bar,error:be}=await sb.from("bares").select("nome,vence,plano").maybeSingle();
+if(m.papel==="dono"){equipe();addEventListener("hashchange",equipe)}const{data:bar,error:be}=await sb.from("bares").select("nome,vence,plano,logo").maybeSingle();
 const{data:adm}=await sb.rpc("sou_admin");
 if(!bar&&!be){await sb.auth.signOut();$("aviso").textContent="Período encerrado ou acesso suspenso. Fale com o fornecedor do sistema.";$("app").hidden=$("bar").hidden=true;return}
-const nomear=n=>{nomeBar=n;document.title=n;document.querySelector("header").textContent=n;$("bnome").value=n};if(bar)nomear(bar.nome);
+const nomear=n=>{nomeBar=n;document.title=n;topo();$("bnome").value=n};
+function topo(){const h=document.querySelector("header");h.textContent="";if(logoBar){const i=el("img");i.src=logoBar;i.alt="";h.append(i)}h.append(el("span",nomeBar))}
+if(bar){logoBar=bar.logo||"";nomear(bar.nome)}
+async function gravaLogo(u){const{error}=await sb.rpc("salvar_logo",{p_logo:u});if(error){toast("Não foi possível salvar a logo");return}logoBar=u;topo();toast("✅ Logo atualizada")}
+$("semlogo").onclick=()=>gravaLogo("");
+$("blogo").onchange=()=>{const f=$("blogo").files[0];if(!f)return;const i=new Image();i.onload=()=>{const c=el("canvas"),z=Math.min(1,240/Math.max(i.width,i.height));c.width=Math.round(i.width*z);c.height=Math.round(i.height*z);c.getContext("2d").drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(i.src);gravaLogo(c.toDataURL("image/png"))};i.src=URL.createObjectURL(f)};
 const restam=v=>Math.round((Date.parse(v)-Date.parse(new Date().toLocaleDateString("en-CA",{timeZone:"America/Fortaleza"})))/864e5),br=v=>v.split("-").reverse().join("/");
 if(bar&&["dono","caixa"].includes(m.papel)){const d=restam(bar.vence);if(d<=5){$("venc").hidden=false;$("venc").textContent="⚠️ "+(bar.plano==="teste"?"Seu teste grátis":"Seu plano")+(d<=0?" termina hoje":d===1?" termina amanhã":" termina em "+d+" dias")+" ("+br(bar.vence)+"). Fale com o fornecedor para renovar."}}
 $("bsalvar").onclick=async()=>{const n=$("bnome").value.trim();if(!n)return;const{error}=await sb.rpc("renomear_bar",{p_nome:n});if(error)toast("Não foi possível salvar");else{nomear(n);toast("✅ Nome salvo")}};
