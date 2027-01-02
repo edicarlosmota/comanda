@@ -51,7 +51,7 @@ details .row{background:var(--bg);border:0;border-radius:14px;padding:10px 12px;
 #mapa{gap:10px}#mapa button{box-shadow:0 4px 0 #00695c55}#mapa .oc{background:linear-gradient(160deg,#ffd54f,#ffa000)}#mapa small{font-size:12px;overflow-wrap:anywhere}
 input,select{border-width:2px}input:focus,select:focus{outline:3px solid #ff8f0066;border-color:#ff8f00}
 }
-@media print{@page{margin:4mm}body{background:#fff}body>*{display:none!important}body>#cupom{display:block!important;color:#000;width:72mm;font:13px monospace}#cupom p{display:flex;justify-content:space-between;gap:8px;margin:3px 0}}
+@media print{@page{margin:4mm}body{background:#fff}body>*{display:none!important}body>#cupom.rel{width:100%;font:14px sans-serif}#cupom.rel .row{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid #ccc;padding:5px 0}#cupom.rel small{display:block}#cupom.rel .mesa{box-shadow:none;border:0;padding:0;background:none}body>#cupom{display:block!important;color:#000;width:72mm;font:13px monospace}#cupom p{display:flex;justify-content:space-between;gap:8px;margin:3px 0}}
 </style></head><body><main>
 <header>🍕 Comanda Digital 🍻</header>
 <div id="nova" hidden><h1>Nova senha</h1><input id="senha2" type="password" placeholder="Nova senha (6 caracteres ou mais)"><button id="trocar">Salvar senha</button></div>
@@ -77,7 +77,7 @@ input,select{border-width:2px}input:focus,select:focus{outline:3px solid #ff8f00
 </section>
 <section id="c" hidden><h1>Contas abertas</h1><div id="contas"></div></section>
 <section id="k" hidden><h1>Cozinha</h1><div id="fila"></div></section>
-<section id="r" hidden><h1>Relatórios</h1><select id="periodo" aria-label="Período"><option value="1">Hoje</option><option value="7">Últimos 7 dias</option><option value="30">Últimos 30 dias</option><option value="mes">Por mês</option><option value="ano">Por ano</option></select><input id="ref" type="month" aria-label="Mês de referência" hidden><div id="dia"></div><div id="canc"></div></section>
+<section id="r" hidden><h1>Relatórios</h1><select id="periodo" aria-label="Período"><option value="1">Hoje</option><option value="7">Últimos 7 dias</option><option value="30">Últimos 30 dias</option><option value="mes">Por mês</option><option value="ano">Por ano</option></select><input id="ref" type="month" aria-label="Mês de referência" hidden><button id="prel" class="alt">🖨️ Imprimir relatório</button><div id="dia"></div><div id="canc"></div></section>
 <section id="e" hidden><h1>Equipe</h1><h2>Nome do estabelecimento</h2><input id="bnome" maxlength="30"><button id="bsalvar">Salvar nome</button><h2>Logo</h2><input id="blogo" type="file" accept="image/*"><button id="semlogo" class="alt">Remover logo</button><h2>Funcionários</h2><input id="nnome" placeholder="Nome do funcionário" maxlength="40">
 <select id="npapel"><option value="garcom">Garçom</option><option value="caixa">Caixa</option><option value="cozinha">Cozinha</option></select>
 <button id="convidar">Gerar código de convite</button><div id="conv"></div><div id="lista"></div></section>
@@ -116,7 +116,7 @@ cart={};$("mesa").value=$("cliente").value="";menu();caixa();$("aviso").textCont
 busy=false;total();scrollTo(0,0)};
 let confirma="",prontos=0,tt;const pessoas={},taxa={};
 function toast(t){const e=$("toast");e.textContent=t;e.hidden=false;clearTimeout(tt);tt=setTimeout(()=>e.hidden=true,3500)}
-function imprimir(titulo,itens,preco,tx){const c=$("cupom");c.textContent="";if(logoBar){const i=el("img");i.src=logoBar;i.style.maxWidth="40mm";c.append(i)}c.append(el("h2",nomeBar),el("h3",titulo),el("p",new Date().toLocaleString("pt-BR")));
+function imprimir(titulo,itens,preco,tx){const c=$("cupom");c.textContent="";c.className="";if(logoBar){const i=el("img");i.src=logoBar;i.style.maxWidth="40mm";c.append(i)}c.append(el("h2",nomeBar),el("h3",titulo),el("p",new Date().toLocaleString("pt-BR")));
 for(const i of itens){const p=el("p");p.append(el("span",i.q+"x "+i.n));if(preco)p.append(el("span",R(i.p*i.q)));c.append(p)}
 if(preco){if(tx)c.append(el("p","Taxa de serviço: "+R(sum(itens)*.1)));c.append(el("h2","Total "+R(sum(itens)*(tx?1.1:1))),el("p","Não é documento fiscal."))}print()}
 $("busca").oninput=()=>{const limpa=t=>t.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase(),q=limpa($("busca").value.trim());
@@ -251,4 +251,9 @@ addEventListener("online",reenviar);addEventListener("offline",pendentes);setInt
 db={collection:()=>({doc:id=>({set:async o=>{const{error}=await sb.from("pedidos").insert({id,dados:o={...o,por:autor}});if(error){if(error.code)throw error;const f=ler();f.push({id,dados:o});localStorage.setItem(chave,JSON.stringify(f));pendentes();return "fila"}carregar()},update:async c=>{ok(await sb.rpc("atualizar",{pid:id,campos:c}));await carregar()}})})};
 sb.channel("pedidos").on("postgres_changes",{event:"*",schema:"public",table:"pedidos"},carregar).subscribe();
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)carregar()});setInterval(carregar,30000);carregar()})();
+;$("prel").onclick=()=>{const c=$("cupom"),p=$("periodo"),ref=$("ref").value;c.textContent="";c.className="rel";
+const quando=p.value==="mes"?ref.split("-").reverse().join("/"):p.value==="ano"?ref.slice(0,4):p.selectedOptions[0].textContent;
+if(logoBar){const i=el("img");i.src=logoBar;i.style.maxWidth="35mm";c.append(i)}
+c.append(el("h2",nomeBar),el("h3","Relatório: "+quando),el("p","Emitido em "+new Date().toLocaleString("pt-BR")));
+for(const id of["dia","canc"])for(const x of $(id).children)c.append(x.cloneNode(true));print()};
 </script></body></html>
